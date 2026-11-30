@@ -2,7 +2,7 @@
 #define NOMINMAX
 
 #include "stego_decoder.h"
-#include "stego_protocol.h"
+//#include "stego_protocol.h"
 
 #include <iostream>
 #include <cstring>
