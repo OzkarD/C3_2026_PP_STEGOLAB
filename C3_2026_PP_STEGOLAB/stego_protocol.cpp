@@ -7,7 +7,7 @@
 using namespace std;
 using namespace cv;
 
-int main()
+/*int main()
 {
     cout << "=== CODIFICADOR STEG (LSB) ===\n";
 
@@ -119,7 +119,7 @@ int main()
 
     cout << "Guardado en: " << salida << "\n";
     return 0;
-}
+} */
 
 // Escribe 1 bit en el LSB del canal correspondiente (B, G, R)
 void escribirBit(Mat& imagen, long long posicion, int bit)
@@ -145,7 +145,7 @@ void ocultarByte(Mat& imagen, long long& posicion, unsigned char dato)
 }
 
 // Muestra en consola en qué píxel y canal cae un bit dado
-void mostrarUbicacion(long long bitPos, int cols, const char* etiqueta)
+static void mostrarUbicacion(long long bitPos, int cols, const char* etiqueta)
 {
     long long pixel = bitPos / 3;
     int canal = bitPos % 3;

@@ -14,6 +14,8 @@ using namespace cv;
 
 bool leerBitLSB(const Mat& imagen, long long pos, int& bit)
 {
+    if (pos < 0) return false;
+
     long long pixel = pos / 3;
     int comp = (int)(pos % 3);
     int fila = (int)(pixel / imagen.cols);
@@ -63,9 +65,9 @@ bool leerLongitud(const Mat& imagen, long long pos, unsigned int& longitud)
 bool validarBloque(const Mat& imagen, long long pos, unsigned int longitud)
 {
     long long capBits = (long long)imagen.rows * imagen.cols * 3;
+    if (pos < 0) return false;
     if (longitud == 0) return false;
-    if (longitud >= 10000) return false;
-    if ((long long)longitud * 8 > capBits - pos - 64) return false;
+    if (pos + 64 + static_cast<long long>(longitud) * 8 > capBits) return false;
     return true;
 }
 

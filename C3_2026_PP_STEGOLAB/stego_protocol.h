@@ -20,6 +20,6 @@ bool validarBloque(const cv::Mat& imagen, long long posicion, unsigned int longi
 //AQUI EMPIEZA UN PROVICIONAL
 
 // Prototipos de funciones
-void escribirBit(Mat& imagen, long long posicion, int bit);
-void ocultarByte(Mat& imagen, long long& posicion, unsigned char dato);
+void escribirBit(cv::Mat& imagen, long long posicion, int bit);
+void ocultarByte(cv::Mat& imagen, long long& posicion, unsigned char dato);
 void mostrarUbicacion(long long bitPos, int cols, const char* etiqueta);
