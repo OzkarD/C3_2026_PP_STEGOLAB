@@ -66,6 +66,32 @@ static int leerEntero(const std::string& prompt, int valorDefecto)
     }
 }
 
+static bool leerPosicion(const std::string& prompt, long long valorDefecto, long long& valorOut)
+{
+    std::cout << prompt;
+    std::string linea;
+    std::getline(std::cin, linea);
+    linea = recortar(linea);
+    if (linea.empty())
+    {
+        valorOut = valorDefecto;
+        return true;
+    }
+
+    try
+    {
+        size_t usados = 0;
+        long long v = std::stoll(linea, &usados);
+        if (usados != linea.size()) return false;
+        valorOut = v;
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
 // Carga una imagen en BGR y valida CV_8UC3.
 static bool cargarImagen(const std::string& ruta, cv::Mat& img)
 {
@@ -371,6 +397,119 @@ static void opcionPruebaAutomatica()
 }
 
 // ---------------------------------------------------------------------------
+// Opcion 4: ocultar mensaje en una imagen (generar PNG)
+// ---------------------------------------------------------------------------
+
+static bool terminaEnPng(const std::string& ruta)
+{
+    if (ruta.size() < 4) return false;
+    std::string ext = ruta.substr(ruta.size() - 4);
+    for (char& c : ext)
+    {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
+    }
+    return ext == ".png";
+}
+
+static void opcionOcultarMensaje()
+{
+    std::string rutaBase = leerRuta("\nRuta de la imagen base: ");
+    if (rutaBase.empty())
+    {
+        std::cout << "ERROR: ruta vacia.\n";
+        return;
+    }
+
+    cv::Mat img;
+    if (!cargarImagen(rutaBase, img)) return;
+    mostrarInfoImagen(rutaBase, img);
+
+    long long capBits = static_cast<long long>(img.rows) * img.cols * 3;
+    if (capBits < 64)
+    {
+        std::cout << "ERROR: la imagen es demasiado pequena para la cabecera STEG.\n";
+        return;
+    }
+
+    std::cout << "\nMensaje a ocultar: ";
+    std::string mensaje;
+    std::getline(std::cin, mensaje);
+    if (mensaje.empty())
+    {
+        std::cout << "ERROR: el mensaje no puede estar vacio.\n";
+        return;
+    }
+
+    long long maxBytes = (capBits - 64) / 8;
+    if (static_cast<unsigned long long>(mensaje.size()) > static_cast<unsigned long long>(maxBytes) ||
+        mensaje.size() > 0xFFFFFFFFULL)
+    {
+        std::cout << "ERROR: el mensaje excede la capacidad de la imagen (max "
+                  << maxBytes << " bytes).\n";
+        return;
+    }
+
+    long long bitsNecesarios = 64 + static_cast<long long>(mensaje.size()) * 8;
+    long long maxPosInicio = capBits - bitsNecesarios;
+
+    long long posInicio = 0;
+    if (!leerPosicion("\nPosicion inicial en bits [0] (max " +
+                      std::to_string(maxPosInicio) + "): ", 0, posInicio))
+    {
+        std::cout << "ERROR: posicion inicial invalida.\n";
+        return;
+    }
+
+    if (posInicio < 0 || posInicio > maxPosInicio)
+    {
+        std::cout << "ERROR: la posicion inicial debe estar entre 0 y "
+                  << maxPosInicio << " para que quepa el bloque completo.\n";
+        return;
+    }
+
+    std::string rutaSalida = leerRuta("\nRuta de salida del archivo PNG: ");
+    if (rutaSalida.empty())
+    {
+        std::cout << "ERROR: ruta de salida vacia.\n";
+        return;
+    }
+    if (!terminaEnPng(rutaSalida))
+    {
+        rutaSalida += ".png";
+    }
+
+    cv::Mat modificada = img.clone();
+    long long pos = posInicio;
+
+    const char firma[] = "STEG";
+    for (int i = 0; i < 4; i++)
+    {
+        ocultarByte(modificada, pos, static_cast<unsigned char>(firma[i]));
+    }
+
+    unsigned int longitud = static_cast<unsigned int>(mensaje.size());
+    for (int i = 3; i >= 0; i--)
+    {
+        unsigned char b = static_cast<unsigned char>((longitud >> (i * 8)) & 0xFF);
+        ocultarByte(modificada, pos, b);
+    }
+
+    for (unsigned int i = 0; i < longitud; i++)
+    {
+        ocultarByte(modificada, pos, static_cast<unsigned char>(mensaje[i]));
+    }
+
+    if (!cv::imwrite(rutaSalida, modificada))
+    {
+        std::cout << "ERROR: no se pudo guardar la imagen en: " << rutaSalida << "\n";
+        return;
+    }
+
+    std::cout << "\nImagen guardada correctamente en: " << rutaSalida << "\n";
+    mostrarDetallePosicion(posInicio, modificada.cols, longitud);
+}
+
+// ---------------------------------------------------------------------------
 // main
 // ---------------------------------------------------------------------------
 
@@ -390,7 +529,8 @@ int main(int argc, char* argv[])
         std::cout << " 1. Analizar y decodificar una imagen\n";
         std::cout << " 2. Ejecutar Benchmark (Secuencial vs Paralelo)\n";
         std::cout << " 3. Prueba automatica de C:\\ImagenesStego\n";
-        std::cout << " 4. Salir\n";
+        std::cout << " 4. Ocultar un mensaje en una imagen (generar PNG)\n";
+        std::cout << " 5. Salir\n";
 
         int opcion = leerEntero("Opcion: ", -1);
 
@@ -399,7 +539,8 @@ int main(int argc, char* argv[])
         case 1: opcionDecodificar(); break;
         case 2: opcionBenchmark(); break;
         case 3: opcionPruebaAutomatica(); break;
-        case 4:
+        case 4: opcionOcultarMensaje(); break;
+        case 5:
             std::cout << "Saliendo...\n";
             return 0;
         default:
